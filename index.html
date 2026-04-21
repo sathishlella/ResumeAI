@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ResumeAI — ATS Resume Scanner & Optimizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',system-ui,sans-serif;background:#fff;color:#000;line-height:1.6;-webkit-font-smoothing:antialiased;}
+code,.mono{font-family:'JetBrains Mono',monospace;}
+
+/* Layout */
+.app{display:grid;grid-template-rows:56px 1fr;min-height:100vh;}
+header{border-bottom:1px solid #e5e5e5;padding:0 24px;display:flex;align-items:center;justify-content:space-between;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-mark{width:28px;height:28px;background:#000;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;}
+.brand-name{font-weight:700;font-size:17px;letter-spacing:-0.02em;}
+.brand-tag{font-size:11px;color:#888;font-weight:600;letter-spacing:0.05em;text-transform:uppercase;}
+
+/* Hero / Input */
+.hero{max-width:800px;margin:0 auto;padding:60px 24px 40px;}
+.hero h1{font-size:42px;font-weight:800;letter-spacing:-0.03em;line-height:1.15;margin-bottom:12px;}
+.hero p{font-size:17px;color:#666;max-width:600px;margin-bottom:32px;}
+
+/* Input area */
+.input-section{max-width:800px;margin:0 auto;padding:0 24px 60px;}
+.input-tabs{display:flex;gap:0;border-bottom:1px solid #e5e5e5;margin-bottom:20px;}
+.input-tab{padding:10px 20px;font-size:14px;font-weight:600;color:#888;cursor:pointer;border-bottom:2px solid transparent;transition:all 100ms;}
+.input-tab:hover{color:#000;}
+.input-tab.active{color:#000;border-bottom-color:#000;}
+.resume-textarea{width:100%;min-height:300px;border:1px solid #e5e5e5;border-radius:8px;padding:16px;font-family:inherit;font-size:14px;line-height:1.7;resize:vertical;outline:none;transition:border-color 150ms;}
+.resume-textarea:focus{border-color:#000;}
+.resume-textarea::placeholder{color:#bbb;}
+
+/* Job description */
+.jd-section{margin-top:20px;}
+.jd-section label{font-size:13px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.04em;display:block;margin-bottom:8px;}
+.jd-textarea{width:100%;min-height:120px;border:1px solid #e5e5e5;border-radius:8px;padding:16px;font-family:inherit;font-size:14px;line-height:1.7;resize:vertical;outline:none;transition:border-color 150ms;}
+.jd-textarea:focus{border-color:#000;}
+
+/* Buttons */
+.btn-row{display:flex;gap:12px;margin-top:20px;align-items:center;}
+.btn-primary{padding:12px 32px;background:#000;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;transition:opacity 100ms;}
+.btn-primary:hover{opacity:0.85;}
+.btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-outline{padding:12px 24px;background:#fff;color:#000;border:1px solid #e5e5e5;border-radius:8px;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;transition:all 100ms;}
+.btn-outline:hover{background:#f5f5f5;}
+.scan-hint{font-size:12px;color:#888;margin-left:8px;}
+
+/* Results */
+.results{max-width:900px;margin:0 auto;padding:0 24px 80px;display:none;}
+.results.show{display:block;}
+
+/* Score card */
+.score-card{display:grid;grid-template-columns:180px 1fr;gap:32px;padding:32px;border:1px solid #e5e5e5;border-radius:12px;margin-bottom:32px;}
+.score-ring{position:relative;width:140px;height:140px;margin:0 auto;}
+.score-ring svg{transform:rotate(-90deg);}
+.score-ring .bg{fill:none;stroke:#f0f0f0;stroke-width:10;}
+.score-ring .fg{fill:none;stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1s ease-out;}
+.score-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.score-num{font-size:36px;font-weight:800;letter-spacing:-0.02em;}
+.score-label{font-size:12px;color:#888;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;}
+.score-grade{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;margin-top:4px;}
+.grade-a{background:#dcfce7;color:#16a34a;} .grade-b{background:#fef9c3;color:#ca8a04;}
+.grade-c{background:#ffedd5;color:#ea580c;} .grade-d{background:#fee2e2;color:#dc2626;}
+.score-breakdown{display:flex;flex-direction:column;gap:12px;justify-content:center;}
+.breakdown-row{display:flex;align-items:center;justify-content:space-between;font-size:14px;}
+.breakdown-bar{flex:1;height:6px;background:#f0f0f0;border-radius:3px;margin:0 12px;position:relative;overflow:hidden;}
+.breakdown-fill{height:100%;border-radius:3px;transition:width 0.8s ease-out;}
+.breakdown-val{font-weight:700;min-width:32px;text-align:right;font-size:13px;}
+.breakdown-lbl{min-width:120px;font-weight:500;color:#555;}
+
+/* Section cards */
+.section-title{font-size:13px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:16px;margin-top:40px;display:flex;align-items:center;gap:8px;}
+.section-title .badge{padding:2px 8px;border-radius:4px;font-size:11px;font-weight:700;background:#f0f0f0;color:#000;}
+
+/* Issues list */
+.issue-list{display:flex;flex-direction:column;gap:10px;}
+.issue{display:flex;gap:12px;padding:14px 16px;border:1px solid #e5e5e5;border-radius:8px;transition:background 100ms;}
+.issue:hover{background:#fafafa;}
+.issue-icon{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;font-weight:800;margin-top:2px;}
+.issue-icon.critical{background:#fee2e2;color:#dc2626;}
+.issue-icon.warning{background:#fef9c3;color:#ca8a04;}
+.issue-icon.tip{background:#dbeafe;color:#2563eb;}
+.issue-icon.pass{background:#dcfce7;color:#16a34a;}
+.issue-body{flex:1;}
+.issue-title{font-size:14px;font-weight:600;margin-bottom:2px;}
+.issue-desc{font-size:13px;color:#666;line-height:1.5;}
+.issue-fix{font-size:12px;color:#2563eb;font-weight:600;margin-top:6px;cursor:pointer;}
+
+/* Keywords */
+.keyword-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+.keyword{padding:4px 12px;border-radius:6px;font-size:13px;font-weight:600;}
+.keyword.found{background:#dcfce7;color:#16a34a;}
+.keyword.missing{background:#fee2e2;color:#dc2626;}
+
+/* Bullet analysis */
+.bullet-card{padding:14px 16px;border:1px solid #e5e5e5;border-radius:8px;margin-bottom:10px;}
+.bullet-original{font-size:14px;color:#333;margin-bottom:8px;padding-left:16px;border-left:3px solid #e5e5e5;}
+.bullet-score{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;margin-bottom:6px;}
+.bullet-suggestion{font-size:13px;color:#2563eb;padding-left:16px;border-left:3px solid #2563eb;margin-top:8px;}
+.bullet-tag{padding:1px 6px;border-radius:3px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;}
+.tag-strong{background:#dcfce7;color:#16a34a;} .tag-weak{background:#fee2e2;color:#dc2626;}
+.tag-ok{background:#fef9c3;color:#ca8a04;} .tag-metric{background:#dbeafe;color:#2563eb;}
+
+/* Sections detected */
+.section-map{display:grid;grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));gap:8px;margin-top:8px;}
+.section-chip{padding:10px;border:1px solid #e5e5e5;border-radius:6px;text-align:center;}
+.section-chip.found{border-color:#22c55e;background:#f0fdf4;}
+.section-chip.missing{border-color:#ef4444;background:#fef2f2;}
+.section-chip-label{font-size:13px;font-weight:600;}
+.section-chip-status{font-size:11px;color:#888;font-weight:600;margin-top:2px;}
+
+/* Responsive */
+@media(max-width:700px){
+  .hero h1{font-size:28px;} .score-card{grid-template-columns:1fr;} .score-ring{margin-bottom:20px;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div class="brand">
+    <div class="brand-mark">R</div>
+    <div><div class="brand-name">ResumeAI</div></div>
+  </div>
+  <div class="brand-tag">Day 13 / 100</div>
+</header>
+
+<div>
+  <div class="hero">
+    <h1>Scan your resume like an ATS would.</h1>
+    <p>Paste your resume below. ResumeAI scores it across 6 dimensions, finds missing keywords, grades every bullet point, and tells you exactly what to fix. Add a job description for targeted analysis.</p>
+  </div>
+
+  <div class="input-section">
+    <div class="input-tabs">
+      <div class="input-tab active" onclick="setTab('paste')">Paste Resume</div>
+      <div class="input-tab" onclick="setTab('sample')">Try Sample</div>
+    </div>
+    <textarea class="resume-textarea" id="resumeInput" placeholder="Paste your full resume text here...&#10;&#10;Include your name, contact info, summary, experience, education, and skills.&#10;The more complete, the better the analysis."></textarea>
+
+    <div class="jd-section">
+      <label>Job Description (optional — makes keyword matching targeted)</label>
+      <textarea class="jd-textarea" id="jdInput" placeholder="Paste the job description you're applying for...&#10;ResumeAI will match your resume keywords against it."></textarea>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn-primary" id="scanBtn" onclick="scanResume()">Scan Resume</button>
+      <button class="btn-outline" onclick="clearAll()">Clear</button>
+      <span class="scan-hint">Zero API keys. Runs entirely in your browser.</span>
+    </div>
+  </div>
+
+  <div class="results" id="results"></div>
+</div>
+</div>
+
+<script>
+// ================================================================
+// RESUMEAI — Single Agentic ATS Scanner
+// Scores resumes across 6 dimensions, detects sections, grades
+// bullet points, matches keywords, and generates fix suggestions.
+// Zero backend. Zero LLM. Pure rule-based intelligence.
+// ================================================================
+
+// ---- SAMPLE RESUME ----
+const SAMPLE_RESUME = `John Smith
+john.smith@email.com | (555) 123-4567 | linkedin.com/in/johnsmith | San Francisco, CA
+
+SUMMARY
+Experienced software engineer with 5 years of experience building web applications. Good at JavaScript and Python. Team player who works hard and is passionate about technology.
+
+EXPERIENCE
+
+Software Developer
+TechCorp Inc. | Jan 2021 - Present
+- Responsible for building web applications
+- Worked on the backend team
+- Helped improve the website
+- Used React and Node.js
+- Attended daily standups and sprint planning
+
+Junior Developer
+StartupXYZ | Jun 2019 - Dec 2020
+- Helped with coding tasks
+- Fixed bugs reported by QA
+- Learned new technologies
+- Was part of the development team
+
+EDUCATION
+BS in Computer Science, State University, 2019
+
+SKILLS
+JavaScript, Python, React, Node.js, HTML, CSS, Git`;
+
+const SAMPLE_JD = `Senior Software Engineer
+
+We are looking for a Senior Software Engineer to join our team. You will:
+- Design and build scalable microservices architecture
+- Lead code reviews and mentor junior engineers
+- Optimize application performance and reduce latency
+- Implement CI/CD pipelines and automated testing
+- Collaborate with product managers to define technical requirements
+
+Requirements:
+- 5+ years of experience in software engineering
+- Strong proficiency in TypeScript, React, Node.js
+- Experience with AWS, Docker, Kubernetes
+- Experience with PostgreSQL or similar databases
+- Knowledge of system design and distributed systems
+- Track record of improving engineering processes
+- Strong communication and leadership skills`;
+
+// ================================================================
+// THE AGENT
+// ================================================================
+class ResumeAgent {
+
+  // ---- MAIN SCAN ----
+  scan(resumeText, jobDescription = '') {
+    const resume = resumeText.trim();
+    if (!resume) return null;
+
+    const sections = this.detectSections(resume);
+    const contactInfo = this.extractContact(resume);
+    const bullets = this.extractBullets(resume);
+    const bulletAnalysis = bullets.map(b => this.gradeBullet(b));
+    const formatIssues = this.checkFormatting(resume, sections);
+    const contentIssues = this.checkContent(resume, sections, bulletAnalysis);
+    const keywords = this.analyzeKeywords(resume, jobDescription);
+    const scores = this.computeScores(sections, contactInfo, bulletAnalysis, formatIssues, contentIssues, keywords);
+
+    return {
+      scores,
+      sections,
+      contactInfo,
+      bulletAnalysis,
+      formatIssues,
+      contentIssues,
+      keywords,
+      stats: {
+        chars: resume.length,
+        words: resume.split(/\s+/).length,
+        lines: resume.split('\n').length,
+        bullets: bullets.length,
+      }
+    };
+  }
+
+  // ---- SECTION DETECTION ----
+  detectSections(text) {
+    const expected = [
+      { name: 'Contact Info', patterns: [/email|phone|linkedin|github|@|\(\d{3}\)/i] },
+      { name: 'Summary', patterns: [/\b(summary|objective|profile|about)\b/i] },
+      { name: 'Experience', patterns: [/\b(experience|employment|work history|professional)\b/i] },
+      { name: 'Education', patterns: [/\b(education|academic|degree|university|college)\b/i] },
+      { name: 'Skills', patterns: [/\b(skills|technologies|tech stack|proficienc|competenc)\b/i] },
+      { name: 'Projects', patterns: [/\b(projects|portfolio|personal projects)\b/i] },
+      { name: 'Certifications', patterns: [/\b(certif|license|credential|accredit)/i] },
+      { name: 'Awards', patterns: [/\b(awards|honors|achievements|recognition)\b/i] },
+    ];
+
+    const found = [];
+    const missing = [];
+    const required = ['Contact Info', 'Experience', 'Education', 'Skills'];
+
+    for (const sec of expected) {
+      const isFound = sec.patterns.some(p => p.test(text));
+      if (isFound) found.push(sec.name);
+      else if (required.includes(sec.name)) missing.push(sec.name);
+    }
+
+    return { found, missing, total: expected.length };
+  }
+
+  // ---- CONTACT EXTRACTION ----
+  extractContact(text) {
+    const lines = text.split('\n').slice(0, 10).join('\n');
+    return {
+      hasEmail: /[^\s@]+@[^\s@]+\.[^\s@]+/.test(lines),
+      hasPhone: /[\d\-()+ .]{10,}/.test(lines),
+      hasLinkedIn: /linkedin\.com/i.test(lines),
+      hasGitHub: /github\.com/i.test(lines),
+      hasLocation: /\b(CA|NY|TX|WA|IL|FL|MA|CO|GA|PA|OH|NC|VA|AZ|OR|NJ|[A-Z]{2})\b/.test(lines) ||
+                   /\b(San|New|Los|Chicago|Seattle|Austin|Denver|Atlanta|Boston|Portland)\b/i.test(lines),
+    };
+  }
+
+  // ---- BULLET EXTRACTION ----
+  extractBullets(text) {
+    const bullets = [];
+    const lines = text.split('\n');
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^[-*•>]\s+/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed)) {
+        const clean = trimmed.replace(/^[-*•>\d.)\s]+/, '').trim();
+        if (clean.length > 10) bullets.push(clean);
+      }
+    }
+    return bullets;
+  }
+
+  // ---- BULLET GRADING ----
+  gradeBullet(bullet) {
+    const issues = [];
+    const strengths = [];
+    let score = 50; // Start at 50
+
+    // Check for metrics/numbers (strong signal)
+    const hasMetric = /\d+[%$xXKMB]|\$\d|increased|decreased|reduced|improved|grew|saved|generated|delivered|achieved/i.test(bullet);
+    if (hasMetric) { score += 20; strengths.push('Has quantifiable impact'); }
+    else { score -= 10; issues.push('No metrics — add numbers (%, $, x improvement)'); }
+
+    // Check for strong action verbs
+    const strongVerbs = /^(Led|Built|Designed|Architected|Implemented|Launched|Shipped|Optimized|Automated|Reduced|Increased|Scaled|Migrated|Mentored|Drove|Delivered|Spearheaded|Orchestrated|Pioneered|Transformed|Streamlined|Revamped|Accelerated)/i;
+    const weakVerbs = /^(Responsible for|Helped|Worked on|Assisted|Was part of|Participated|Involved in|Contributed to|Utilized|Used|Attended|Handled|Managed to)/i;
+
+    if (strongVerbs.test(bullet)) { score += 15; strengths.push('Strong action verb'); }
+    else if (weakVerbs.test(bullet)) { score -= 15; issues.push('Weak verb — replace with a strong action verb (Led, Built, Shipped, Optimized)'); }
+    else { issues.push('Start with a strong action verb'); }
+
+    // Length check
+    if (bullet.length < 30) { score -= 10; issues.push('Too short — expand with context and impact'); }
+    else if (bullet.length > 200) { score -= 5; issues.push('Too long — tighten to 1-2 lines'); }
+    else { score += 5; }
+
+    // Specificity check
+    const vague = /\b(various|multiple|several|some|many|things|stuff|etc|team player|hard worker|passionate|fast learner|self-starter|go-getter|detail-oriented)\b/i;
+    if (vague.test(bullet)) { score -= 10; issues.push('Vague language — replace with specific technologies, numbers, or outcomes'); }
+
+    // Technology mentions
+    const techMentions = bullet.match(/\b(React|Node|Python|Java|TypeScript|AWS|GCP|Azure|Docker|Kubernetes|PostgreSQL|MongoDB|Redis|GraphQL|REST|CI\/CD|Git|Terraform|Kafka|SQL)\b/gi);
+    if (techMentions && techMentions.length > 0) { score += 10; strengths.push(`Tech mentioned: ${[...new Set(techMentions)].join(', ')}`); }
+
+    // Result/outcome pattern
+    const hasOutcome = /resulting in|leading to|which (led|resulted|improved|reduced)|saving|enabling|driving/i.test(bullet);
+    if (hasOutcome) { score += 10; strengths.push('Shows cause and effect'); }
+
+    // Clamp
+    score = Math.max(0, Math.min(100, score));
+
+    // Generate suggestion for weak bullets
+    let suggestion = null;
+    if (score < 60) {
+      suggestion = this.suggestRewrite(bullet, issues);
+    }
+
+    return {
+      text: bullet,
+      score,
+      grade: score >= 80 ? 'strong' : score >= 50 ? 'ok' : 'weak',
+      issues,
+      strengths,
+      hasMetric,
+      suggestion,
+    };
+  }
+
+  // ---- BULLET REWRITE SUGGESTION ----
+  suggestRewrite(bullet, issues) {
+    let suggestion = bullet;
+
+    // Replace weak verbs
+    const weakVerbMap = {
+      'Responsible for': 'Led', 'Helped': 'Contributed to', 'Worked on': 'Built',
+      'Assisted': 'Supported', 'Was part of': 'Collaborated on',
+      'Participated': 'Engaged in', 'Involved in': 'Drove',
+      'Used': 'Leveraged', 'Attended': 'Participated in', 'Handled': 'Managed',
+    };
+    for (const [weak, strong] of Object.entries(weakVerbMap)) {
+      const re = new RegExp('^' + weak, 'i');
+      if (re.test(suggestion)) {
+        suggestion = suggestion.replace(re, strong);
+        break;
+      }
+    }
+
+    // Add metric placeholder
+    if (!/\d/.test(suggestion)) {
+      suggestion += ' [add metric: e.g., "resulting in X% improvement" or "serving Y users"]';
+    }
+
+    // Remove vague words
+    suggestion = suggestion.replace(/\b(various|multiple|several|things|stuff|etc)\b/gi, '[be specific]');
+
+    return suggestion !== bullet ? suggestion : null;
+  }
+
+  // ---- FORMATTING CHECK ----
+  checkFormatting(text, sections) {
+    const issues = [];
+    const lines = text.split('\n');
+    const words = text.split(/\s+/).length;
+
+    // Length
+    if (words < 150) issues.push({ severity: 'critical', title: 'Resume too short', desc: `Only ${words} words. Most competitive resumes have 400-700 words. Add more detail to your experience bullets.` });
+    else if (words > 1000) issues.push({ severity: 'warning', title: 'Resume may be too long', desc: `${words} words. For most roles, aim for 400-700 words (1 page). Cut low-impact bullets.` });
+    else issues.push({ severity: 'pass', title: 'Good length', desc: `${words} words is within the ideal range.` });
+
+    // Sections
+    if (sections.missing.length > 0) {
+      issues.push({ severity: 'critical', title: `Missing sections: ${sections.missing.join(', ')}`, desc: 'ATS systems expect standard sections. Add the missing ones.' });
+    } else {
+      issues.push({ severity: 'pass', title: 'All required sections present', desc: 'Contact, Experience, Education, and Skills are all detected.' });
+    }
+
+    // Bullet count
+    const bulletLines = lines.filter(l => /^\s*[-*•>]\s+/.test(l) || /^\s*\d+[.)]\s+/.test(l));
+    if (bulletLines.length < 5) issues.push({ severity: 'warning', title: `Only ${bulletLines.length} bullet points`, desc: 'Aim for 3-5 bullets per role. More bullets = more keywords for ATS matching.' });
+    else issues.push({ severity: 'pass', title: `${bulletLines.length} bullet points detected`, desc: 'Good density of accomplishment bullets.' });
+
+    // Consistent formatting
+    const hasMixedBullets = /^\s*[-]\s/m.test(text) && /^\s*[•]\s/m.test(text);
+    if (hasMixedBullets) issues.push({ severity: 'warning', title: 'Mixed bullet styles', desc: 'Use consistent bullet characters (all dashes or all dots).' });
+
+    // Check for tables/columns (ATS-unfriendly)
+    const hasColumns = /\t{2,}/.test(text) || /\s{4,}\S+\s{4,}\S+/.test(text);
+    if (hasColumns) issues.push({ severity: 'warning', title: 'Possible multi-column layout detected', desc: 'ATS systems read left-to-right. Multi-column layouts get scrambled. Use single-column format.' });
+
+    // Date formats
+    const hasDates = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d{4})\b/i.test(text);
+    if (!hasDates) issues.push({ severity: 'warning', title: 'No dates detected', desc: 'Include start/end dates for each role (e.g., "Jan 2021 - Present").' });
+    else issues.push({ severity: 'pass', title: 'Dates detected', desc: 'Employment timeline is parseable.' });
+
+    return issues;
+  }
+
+  // ---- CONTENT CHECK ----
+  checkContent(text, sections, bulletAnalysis) {
+    const issues = [];
+    const lower = text.toLowerCase();
+
+    // Personal pronouns
+    const pronounCount = (lower.match(/\b(i|my|me|we|our)\b/g) || []).length;
+    if (pronounCount > 3) issues.push({ severity: 'warning', title: `${pronounCount} personal pronouns found`, desc: 'Resumes should use implied first person. Remove "I", "my", "me" — start bullets with verbs.' });
+    else issues.push({ severity: 'pass', title: 'Minimal personal pronouns', desc: 'Good use of implied first person.' });
+
+    // Buzzwords without substance
+    const buzzwords = ['synergy', 'leverage', 'paradigm', 'disrupt', 'ninja', 'rockstar', 'guru', 'unicorn', 'bleeding edge', 'think outside the box'];
+    const foundBuzz = buzzwords.filter(b => lower.includes(b));
+    if (foundBuzz.length > 0) issues.push({ severity: 'warning', title: `Buzzwords detected: ${foundBuzz.join(', ')}`, desc: 'Replace with specific accomplishments. Recruiters see through buzzwords.' });
+
+    // Weak bullets ratio
+    const weakCount = bulletAnalysis.filter(b => b.grade === 'weak').length;
+    const totalBullets = bulletAnalysis.length;
+    if (totalBullets > 0 && weakCount / totalBullets > 0.5) {
+      issues.push({ severity: 'critical', title: `${weakCount}/${totalBullets} bullets are weak`, desc: 'More than half your bullets lack metrics or start with weak verbs. This is the #1 thing to fix.' });
+    }
+
+    // Metric coverage
+    const metricCount = bulletAnalysis.filter(b => b.hasMetric).length;
+    if (totalBullets > 0) {
+      const pct = Math.round(metricCount / totalBullets * 100);
+      if (pct < 30) issues.push({ severity: 'warning', title: `Only ${pct}% of bullets have metrics`, desc: 'Aim for 50%+ of bullets to include numbers (%, $, users, time saved, etc.).' });
+      else if (pct >= 50) issues.push({ severity: 'pass', title: `${pct}% of bullets have metrics`, desc: 'Strong quantification across your bullets.' });
+    }
+
+    // Summary check
+    if (sections.found.includes('Summary')) {
+      const summaryMatch = text.match(/(?:summary|objective|profile|about)\s*\n+([\s\S]*?)(?=\n\s*\n|\b(?:experience|education|skills)\b)/i);
+      if (summaryMatch) {
+        const summary = summaryMatch[1].trim();
+        if (summary.length < 50) issues.push({ severity: 'warning', title: 'Summary too short', desc: 'Expand your summary to 2-3 sentences highlighting your top skills and biggest accomplishment.' });
+        if (/passionate|hard.?working|team player|self.?starter/i.test(summary)) {
+          issues.push({ severity: 'warning', title: 'Summary uses cliche phrases', desc: 'Replace "passionate team player" with specific accomplishments and expertise.' });
+        }
+      }
+    }
+
+    // Email in first few lines
+    const firstLines = text.split('\n').slice(0, 5).join('\n');
+    if (!/[^\s@]+@[^\s@]+\.[^\s@]+/.test(firstLines)) {
+      issues.push({ severity: 'warning', title: 'Email not in header', desc: 'Put your email in the first 2-3 lines. ATS parses contact info from the top.' });
+    }
+
+    return issues;
+  }
+
+  // ---- KEYWORD ANALYSIS ----
+  analyzeKeywords(resume, jobDescription) {
+    const resumeLower = resume.toLowerCase();
+
+    // Default tech keywords if no JD
+    let targetKeywords = [];
+
+    if (jobDescription && jobDescription.trim()) {
+      targetKeywords = this.extractKeywordsFromJD(jobDescription);
+    } else {
+      // Generic important keywords based on resume content
+      const allTech = ['javascript','typescript','python','java','c++','go','rust','ruby','php','swift',
+        'react','angular','vue','next.js','node.js','express','django','flask','spring',
+        'aws','gcp','azure','docker','kubernetes','terraform','ci/cd',
+        'postgresql','mysql','mongodb','redis','elasticsearch','kafka',
+        'rest','graphql','grpc','microservices','api',
+        'git','agile','scrum','jira','confluence',
+        'machine learning','deep learning','nlp','computer vision',
+        'html','css','sass','tailwind','webpack','vite'];
+      targetKeywords = allTech.filter(k => {
+        // Only show keywords that are plausibly relevant to this person's field
+        const field = this.detectField(resumeLower);
+        return true; // Show all tech we can detect
+      });
+    }
+
+    const found = [];
+    const missing = [];
+
+    for (const kw of targetKeywords) {
+      const kwLower = kw.toLowerCase();
+      const regex = new RegExp('\\b' + kwLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+') + '\\b', 'i');
+      if (regex.test(resumeLower)) {
+        found.push(kw);
+      } else {
+        missing.push(kw);
+      }
+    }
+
+    // Match percentage
+    const matchRate = targetKeywords.length > 0 ? Math.round(found.length / targetKeywords.length * 100) : 0;
+
+    return { found, missing, matchRate, hasJD: !!(jobDescription && jobDescription.trim()) };
+  }
+
+  extractKeywordsFromJD(jd) {
+    const keywords = new Set();
+    const lower = jd.toLowerCase();
+
+    // Tech keywords
+    const techPatterns = [
+      /\b(javascript|typescript|python|java|c\+\+|go|golang|rust|ruby|php|swift|kotlin|scala|r)\b/gi,
+      /\b(react|angular|vue|next\.?js|nuxt|svelte|node\.?js|express|django|flask|fastapi|spring|rails)\b/gi,
+      /\b(aws|gcp|azure|docker|kubernetes|k8s|terraform|ansible|jenkins|circleci|github actions)\b/gi,
+      /\b(postgresql|postgres|mysql|mongodb|redis|elasticsearch|dynamodb|cassandra|kafka|rabbitmq)\b/gi,
+      /\b(rest|graphql|grpc|microservices|api|oauth|jwt|websocket)\b/gi,
+      /\b(git|agile|scrum|kanban|jira|confluence|figma|datadog|splunk)\b/gi,
+      /\b(ci\/cd|ci cd|devops|sre|ml|ai|nlp|computer vision|deep learning|machine learning)\b/gi,
+      /\b(html|css|sass|less|tailwind|webpack|vite|rollup|babel)\b/gi,
+      /\b(linux|unix|bash|sql|nosql|etl|data pipeline|data warehouse)\b/gi,
+    ];
+
+    for (const pat of techPatterns) {
+      const matches = jd.match(pat);
+      if (matches) matches.forEach(m => keywords.add(m.trim()));
+    }
+
+    // Soft skill / role keywords
+    const rolePatterns = [
+      /\b(leadership|mentoring|code review|system design|architecture|testing|automation)\b/gi,
+      /\b(cross-functional|stakeholder|communication|collaboration|project management)\b/gi,
+      /\b(scalab|performance|optimization|monitoring|observability|reliability|security)\b/gi,
+    ];
+
+    for (const pat of rolePatterns) {
+      const matches = jd.match(pat);
+      if (matches) matches.forEach(m => keywords.add(m.trim().toLowerCase()));
+    }
+
+    return [...keywords];
+  }
+
+  detectField(resumeLower) {
+    if (/\b(react|node|javascript|frontend|backend|fullstack|full.stack|software engineer)\b/.test(resumeLower)) return 'software';
+    if (/\b(data scientist|machine learning|deep learning|tensorflow|pytorch)\b/.test(resumeLower)) return 'data-science';
+    if (/\b(product manager|roadmap|stakeholder|user stories|prd)\b/.test(resumeLower)) return 'product';
+    if (/\b(ux|ui|design|figma|sketch|user research)\b/.test(resumeLower)) return 'design';
+    return 'general';
+  }
+
+  // ---- COMPUTE SCORES ----
+  computeScores(sections, contact, bulletAnalysis, formatIssues, contentIssues, keywords) {
+    // 6 dimensions, each 0-100
+    let formatScore = 100;
+    let contentScore = 100;
+    let bulletScore = 0;
+    let keywordScore = 0;
+    let sectionScore = 0;
+    let contactScore = 0;
+
+    // Format scoring
+    const criticalFormat = formatIssues.filter(i => i.severity === 'critical').length;
+    const warningFormat = formatIssues.filter(i => i.severity === 'warning').length;
+    formatScore = Math.max(0, 100 - criticalFormat * 25 - warningFormat * 10);
+
+    // Content scoring
+    const criticalContent = contentIssues.filter(i => i.severity === 'critical').length;
+    const warningContent = contentIssues.filter(i => i.severity === 'warning').length;
+    contentScore = Math.max(0, 100 - criticalContent * 25 - warningContent * 10);
+
+    // Bullet scoring (average of all bullet scores)
+    if (bulletAnalysis.length > 0) {
+      bulletScore = Math.round(bulletAnalysis.reduce((sum, b) => sum + b.score, 0) / bulletAnalysis.length);
+    } else {
+      bulletScore = 0;
+    }
+
+    // Keyword scoring
+    keywordScore = keywords.matchRate || 0;
+
+    // Section scoring
+    const requiredFound = ['Contact Info', 'Experience', 'Education', 'Skills'].filter(s => sections.found.includes(s)).length;
+    sectionScore = Math.round(requiredFound / 4 * 70 + Math.min(sections.found.length / sections.total, 1) * 30);
+
+    // Contact scoring
+    const contactItems = [contact.hasEmail, contact.hasPhone, contact.hasLinkedIn, contact.hasLocation];
+    const contactFound = contactItems.filter(Boolean).length;
+    contactScore = Math.round(contactFound / contactItems.length * 100);
+
+    // Overall (weighted)
+    const overall = Math.round(
+      bulletScore * 0.30 +
+      keywordScore * 0.25 +
+      contentScore * 0.20 +
+      formatScore * 0.10 +
+      sectionScore * 0.10 +
+      contactScore * 0.05
+    );
+
+    const grade = overall >= 80 ? 'A' : overall >= 65 ? 'B' : overall >= 45 ? 'C' : 'D';
+
+    return {
+      overall, grade,
+      breakdown: [
+        { label: 'Bullet Quality', score: bulletScore, weight: '30%' },
+        { label: 'Keyword Match', score: keywordScore, weight: '25%' },
+        { label: 'Content', score: contentScore, weight: '20%' },
+        { label: 'Formatting', score: formatScore, weight: '10%' },
+        { label: 'Sections', score: sectionScore, weight: '10%' },
+        { label: 'Contact Info', score: contactScore, weight: '5%' },
+      ]
+    };
+  }
+}
+
+// ================================================================
+// UI
+// ================================================================
+const agent = new ResumeAgent();
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function setTab(tab) {
+  document.querySelectorAll('.input-tab').forEach(t => t.classList.remove('active'));
+  if (tab === 'sample') {
+    document.querySelectorAll('.input-tab')[1].classList.add('active');
+    document.getElementById('resumeInput').value = SAMPLE_RESUME;
+    document.getElementById('jdInput').value = SAMPLE_JD;
+  } else {
+    document.querySelectorAll('.input-tab')[0].classList.add('active');
+  }
+}
+
+function clearAll() {
+  document.getElementById('resumeInput').value = '';
+  document.getElementById('jdInput').value = '';
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('results').innerHTML = '';
+}
+
+function scoreColor(s) {
+  if (s >= 80) return '#22c55e';
+  if (s >= 60) return '#eab308';
+  if (s >= 40) return '#f97316';
+  return '#ef4444';
+}
+
+function scanResume() {
+  const resume = document.getElementById('resumeInput').value;
+  const jd = document.getElementById('jdInput').value;
+  if (!resume.trim()) return;
+
+  const result = agent.scan(resume, jd);
+  if (!result) return;
+
+  renderResults(result);
+}
+
+function renderResults(r) {
+  const el = document.getElementById('results');
+  let html = '';
+
+  // Score card
+  const circ = 2 * Math.PI * 58;
+  const offset = circ - (r.scores.overall / 100) * circ;
+  const color = scoreColor(r.scores.overall);
+  const gradeClass = r.scores.grade === 'A' ? 'grade-a' : r.scores.grade === 'B' ? 'grade-b' : r.scores.grade === 'C' ? 'grade-c' : 'grade-d';
+
+  html += `<div class="score-card">
+    <div class="score-ring">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle class="bg" cx="70" cy="70" r="58"/>
+        <circle class="fg" cx="70" cy="70" r="58" stroke="${color}"
+          stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/>
+      </svg>
+      <div class="score-center">
+        <div class="score-num">${r.scores.overall}</div>
+        <div class="score-label">ATS Score</div>
+        <span class="score-grade ${gradeClass}">Grade ${r.scores.grade}</span>
+      </div>
+    </div>
+    <div class="score-breakdown">
+      ${r.scores.breakdown.map(b => `<div class="breakdown-row">
+        <span class="breakdown-lbl">${b.label} <span style="color:#aaa;font-size:11px;">${b.weight}</span></span>
+        <div class="breakdown-bar"><div class="breakdown-fill" style="width:${b.score}%;background:${scoreColor(b.score)};"></div></div>
+        <span class="breakdown-val" style="color:${scoreColor(b.score)};">${b.score}</span>
+      </div>`).join('')}
+      <div style="font-size:12px;color:#888;margin-top:8px;">${r.stats.words} words / ${r.stats.bullets} bullets / ${r.stats.lines} lines</div>
+    </div>
+  </div>`;
+
+  // Section map
+  html += `<div class="section-title">Sections Detected <span class="badge">${r.sections.found.length} found</span></div>`;
+  html += `<div class="section-map">`;
+  const allSections = ['Contact Info','Summary','Experience','Education','Skills','Projects','Certifications','Awards'];
+  for (const sec of allSections) {
+    const isFound = r.sections.found.includes(sec);
+    html += `<div class="section-chip ${isFound ? 'found' : 'missing'}">
+      <div class="section-chip-label">${sec}</div>
+      <div class="section-chip-status">${isFound ? 'Found' : 'Missing'}</div>
+    </div>`;
+  }
+  html += `</div>`;
+
+  // Contact info
+  html += `<div class="section-title">Contact Info</div>`;
+  html += `<div class="issue-list">`;
+  const contactItems = [
+    { label: 'Email', found: r.contactInfo.hasEmail },
+    { label: 'Phone', found: r.contactInfo.hasPhone },
+    { label: 'LinkedIn', found: r.contactInfo.hasLinkedIn },
+    { label: 'Location', found: r.contactInfo.hasLocation },
+    { label: 'GitHub', found: r.contactInfo.hasGitHub },
+  ];
+  for (const ci of contactItems) {
+    html += `<div class="issue">
+      <div class="issue-icon ${ci.found ? 'pass' : 'warning'}">${ci.found ? 'Y' : '!'}</div>
+      <div class="issue-body"><div class="issue-title">${ci.label}</div>
+        <div class="issue-desc">${ci.found ? 'Detected in header' : 'Not found — consider adding it'}</div>
+      </div></div>`;
+  }
+  html += `</div>`;
+
+  // Format + Content issues
+  const allIssues = [...r.formatIssues, ...r.contentIssues];
+  const criticals = allIssues.filter(i => i.severity === 'critical');
+  const warnings = allIssues.filter(i => i.severity === 'warning');
+  const passes = allIssues.filter(i => i.severity === 'pass');
+
+  if (criticals.length > 0) {
+    html += `<div class="section-title">Critical Issues <span class="badge" style="background:#fee2e2;color:#dc2626;">${criticals.length}</span></div>`;
+    html += `<div class="issue-list">${criticals.map(i => `<div class="issue">
+      <div class="issue-icon critical">!</div>
+      <div class="issue-body"><div class="issue-title">${esc(i.title)}</div><div class="issue-desc">${esc(i.desc)}</div></div>
+    </div>`).join('')}</div>`;
+  }
+
+  if (warnings.length > 0) {
+    html += `<div class="section-title">Warnings <span class="badge" style="background:#fef9c3;color:#ca8a04;">${warnings.length}</span></div>`;
+    html += `<div class="issue-list">${warnings.map(i => `<div class="issue">
+      <div class="issue-icon warning">!</div>
+      <div class="issue-body"><div class="issue-title">${esc(i.title)}</div><div class="issue-desc">${esc(i.desc)}</div></div>
+    </div>`).join('')}</div>`;
+  }
+
+  if (passes.length > 0) {
+    html += `<div class="section-title">Passing <span class="badge" style="background:#dcfce7;color:#16a34a;">${passes.length}</span></div>`;
+    html += `<div class="issue-list">${passes.map(i => `<div class="issue">
+      <div class="issue-icon pass">Y</div>
+      <div class="issue-body"><div class="issue-title">${esc(i.title)}</div><div class="issue-desc">${esc(i.desc)}</div></div>
+    </div>`).join('')}</div>`;
+  }
+
+  // Keywords
+  html += `<div class="section-title">Keyword Analysis <span class="badge">${r.keywords.matchRate}% match</span></div>`;
+  if (!r.keywords.hasJD) {
+    html += `<div style="font-size:13px;color:#888;margin-bottom:12px;">Add a job description above for targeted keyword matching. Showing general tech keyword scan.</div>`;
+  }
+  if (r.keywords.found.length > 0) {
+    html += `<div style="font-size:12px;font-weight:700;color:#888;margin-bottom:4px;">FOUND IN RESUME</div>`;
+    html += `<div class="keyword-grid">${r.keywords.found.map(k => `<span class="keyword found">${esc(k)}</span>`).join('')}</div>`;
+  }
+  if (r.keywords.missing.length > 0) {
+    html += `<div style="font-size:12px;font-weight:700;color:#888;margin-top:16px;margin-bottom:4px;">MISSING FROM RESUME</div>`;
+    html += `<div class="keyword-grid">${r.keywords.missing.map(k => `<span class="keyword missing">${esc(k)}</span>`).join('')}</div>`;
+  }
+
+  // Bullet analysis
+  if (r.bulletAnalysis.length > 0) {
+    const strong = r.bulletAnalysis.filter(b => b.grade === 'strong').length;
+    const ok = r.bulletAnalysis.filter(b => b.grade === 'ok').length;
+    const weak = r.bulletAnalysis.filter(b => b.grade === 'weak').length;
+    html += `<div class="section-title">Bullet Point Analysis <span class="badge">${strong} strong / ${ok} ok / ${weak} weak</span></div>`;
+
+    for (const b of r.bulletAnalysis) {
+      const tagClass = b.grade === 'strong' ? 'tag-strong' : b.grade === 'ok' ? 'tag-ok' : 'tag-weak';
+      html += `<div class="bullet-card">
+        <div class="bullet-score">
+          <span class="bullet-tag ${tagClass}">${b.grade.toUpperCase()}</span>
+          <span style="color:${scoreColor(b.score)};">${b.score}/100</span>
+          ${b.hasMetric ? '<span class="bullet-tag tag-metric">HAS METRICS</span>' : ''}
+        </div>
+        <div class="bullet-original">${esc(b.text)}</div>`;
+      if (b.issues.length > 0) {
+        html += `<div style="margin-top:6px;">${b.issues.map(i => `<div style="font-size:12px;color:#dc2626;padding:2px 0;">- ${esc(i)}</div>`).join('')}</div>`;
+      }
+      if (b.strengths.length > 0) {
+        html += `<div style="margin-top:4px;">${b.strengths.map(s => `<div style="font-size:12px;color:#16a34a;padding:2px 0;">+ ${esc(s)}</div>`).join('')}</div>`;
+      }
+      if (b.suggestion) {
+        html += `<div class="bullet-suggestion">Suggested: ${esc(b.suggestion)}</div>`;
+      }
+      html += `</div>`;
+    }
+  }
+
+  el.innerHTML = html;
+  el.classList.add('show');
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+</body>
+</html>
